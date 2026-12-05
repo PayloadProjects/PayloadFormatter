@@ -205,19 +205,39 @@ host.addEventListener('input', () => { inputs += 1; });
   assert.equal(api.selectedText(), '', 'multi-line selections do not seed the search box');
 
   // Regressions: outer spaces, escaped quotes, quoted queries, Match case.
-  host.value = '{\n  "status": "SUCCESS",\n  "note": "the issue is here",\n  "q": "say \\"hi\\""\n}';
-  api.setQuery(' the issue is ');
+  host.value = '{\n  "state": "OPEN",\n  "note": "we hope it works",\n  "q": "say \\"hi\\""\n}';
+  api.setQuery(' hope it ');
   assert.equal(api.stats().total, 1, 'outer spaces in the query are ignored');
   assert.equal(api.setQuery('say "hi"'), 'say \\"hi\\"', 'a value typed as it reads finds its JSON-escaped spelling');
   assert.equal(api.stats().total, 1);
-  api.setQuery('"SU');
-  assert.equal(api.stats().total, 1, 'a quoted query matches the quoted text only, not "issue"');
-  api.setQuery('su');
-  assert.equal(api.stats().total, 2, 'without Match case, su also finds "issue"');
-  api.setQuery('SU', { caseSensitive: true });
-  assert.equal(api.stats().total, 1, 'Match case finds only SUCCESS');
-  api.setQuery('su', { caseSensitive: true });
-  assert.equal(api.stats().total, 1, 'Match case finds only lowercase su');
+  api.setQuery('"OP');
+  assert.equal(api.stats().total, 1, 'a quoted query matches the quoted text only, not "hope"');
+  api.setQuery('op');
+  assert.equal(api.stats().total, 2, 'without Match case, op also finds "hope"');
+  api.setQuery('OP', { caseSensitive: true });
+  assert.equal(api.stats().total, 1, 'Match case finds only OPEN');
+  api.setQuery('op', { caseSensitive: true });
+  assert.equal(api.stats().total, 1, 'Match case finds only lowercase op');
+
+  // Regression: quotes are matched literally, never stripped. A query with a
+  // quote used to fall back to the bare letters and match them anywhere.
+  host.value = '{"bonus":1,"unit":2}';
+  host.setSelectionRange(0, 0);
+  assert.equal(api.setQuery('"u'), '"u', 'the query is used as typed');
+  assert.deepEqual(api.stats(), { total: 1, index: -1, truncated: false }, 'only the u right after a quote matches');
+  api.next();
+  assert.deepEqual([host.selectionStart, host.selectionEnd], [11, 13], 'the match starts at the quote');
+  assert.equal(host.value.slice(host.selectionStart, host.selectionEnd), '"u');
+  await sleep(20);
+  assert.deepEqual([...host.querySelectorAll('.cm-searchMatch')].map((el) => el.textContent), ['"u'],
+    'the highlight covers the quote and the letter');
+  api.setQuery('"zz');
+  assert.equal(api.stats().total, 0, 'a quoted query with no literal match finds nothing, not the bare letters');
+  host.value = '{"a":"ok","b":"okay"}';
+  api.setQuery('"ok"');
+  assert.equal(api.stats().total, 1, 'a quoted query finds only the value that is exactly that text');
+  api.setQuery("'ok'");
+  assert.equal(api.stats().total, 0, 'single quotes are literal too');
 
   api.setQuery('');
   assert.equal(api.next(), false, 'an empty query finds nothing');

@@ -423,15 +423,16 @@ export function createSyntaxEditor(host) {
   // What to search for, in order of preference; the first with a match is
   // used. Outer spaces are dropped. A value typed as it reads (`say "hi"`)
   // also finds its escaped spelling in the payload (`say \"hi\"` in JSON,
-  // `say &quot;hi&quot;` in XML), and a quoted query (`"SU"`) finds the
-  // quoted text exactly, falling back to the bare text only without it.
+  // `say &quot;hi&quot;` in XML). Quotes are never stripped.
   function searchCandidates(raw) {
     const query = String(raw ?? '').trim();
     if (!query) return [''];
     const json = JSON.stringify(query).slice(1, -1);
     const xml = query.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const bare = query.replace(/^['"]+|['"]+$/g, '').trim();
-    return [...new Set([query, json, xml, bare].filter(Boolean))];
+    // Quotes are part of the query, matched literally: `"u` finds a quote
+    // followed by u, never every u. The JSON and XML spellings are the same
+    // characters as written inside a string or attribute (\" and &quot;).
+    return [...new Set([query, json, xml].filter(Boolean))];
   }
 
   // Calls visit(from, to) for each match in order; returning false stops.

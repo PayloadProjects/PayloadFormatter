@@ -147,30 +147,25 @@ if (typeof globalThis.DOMParser === 'undefined') {
   assert.ok(noDom.error, 'XML without DOMParser reports a clear error');
 }
 
-// --- Search tolerates quotes copied from formatted payloads.
-// Regression: searching for "user1@example.com" (quotes included, as copied
-// from formatted JSON) reported "No matches" even though the value was there.
-assert.deepEqual(searchNeedles('"user1@example.com"'),
-  ['"user1@example.com"', 'user1@example.com'],
-  'double-quoted query also tries the de-quoted value');
-assert.deepEqual(searchNeedles("'abc'"), ["'abc'", 'abc'],
-  'single-quoted query also tries the de-quoted value');
-assert.deepEqual(searchNeedles('abc'), ['abc'],
-  'unquoted query is unchanged');
+// --- Search matches quotes literally; the query is never de-quoted.
+// Regression: `"u` was also tried as `u` and matched every u in the payload.
+assert.deepEqual(searchNeedles('"user1@example.com"'), ['"user1@example.com"'], 'a quoted query stays as typed');
+assert.deepEqual(searchNeedles("'abc'"), ["'abc'"], 'single quotes stay as typed');
+assert.deepEqual(searchNeedles('abc'), ['abc'], 'unquoted query is unchanged');
 assert.deepEqual(searchNeedles('  '), [], 'blank query finds nothing');
 assert.deepEqual(searchNeedles('""'), ['""'], 'empty quotes stay literal');
-assert.deepEqual(searchNeedles('"A@B.c"'), ['"a@b.c"', 'a@b.c'],
-  'needles are lowercased like the indexed text');
-// Regression: a lone leading quote (e.g. `"housecash` typed or pasted
-// mid-copy) reported "No matches" — the old unwrap only handled paired quotes.
-assert.deepEqual(searchNeedles('"housecash'), ['"housecash', 'housecash'],
-  'lone leading quote also tries the de-quoted value');
-assert.deepEqual(searchNeedles('housecash"'), ['housecash"', 'housecash'],
-  'lone trailing quote also tries the de-quoted value');
+assert.deepEqual(searchNeedles('"A@B.c"'), ['"a@b.c"'], 'needles are lowercased like the indexed text');
+assert.deepEqual(searchNeedles('"lemon'), ['"lemon'], 'a lone leading quote stays');
 assert.deepEqual(searchNeedles('"'), ['"'], 'a single quote stays literal');
 assert.deepEqual(searchNeedles('  the issue  '), ['the issue'], 'outer spaces are ignored');
-assert.deepEqual(searchNeedles('"SU"', { caseSensitive: true }), ['"SU"', 'SU'],
-  'Match case keeps the query as typed');
+assert.deepEqual(searchNeedles('"AB"', { caseSensitive: true }), ['"AB"'], 'Match case keeps the query as typed');
+
+{
+  const doc = parseTree('{"bonus":1,"unit":2}', 'json');
+  const [inner, leading] = [childAt(doc.root, 0), childAt(doc.root, 1)];
+  assert.ok(!nodeMatches(inner, searchNeedles('"u')), 'a u inside a key does not match "u');
+  assert.ok(nodeMatches(leading, searchNeedles('"u')), 'a key starting with u matches "u');
+}
 
 const people = parseTree(JSON.stringify([{ email: 'user1@example.com', id: 2 }]), 'json');
 const person = childAt(people.root, 0);
@@ -186,8 +181,9 @@ const idNode = childAt(person, 1);
 assert.equal(idNode.key, 'id');
 assert.ok(!nodeMatches(emailNode, searchNeedles('"2"')),
   'quoted "2" does not match the email node');
-assert.ok(nodeMatches(idNode, searchNeedles('"2"')),
-  'quoted "2" matches the numeric id node');
+assert.ok(!nodeMatches(idNode, searchNeedles('"2"')),
+  'quoted "2" does not match the number 2: the row shows "id": 2, without quotes');
+assert.ok(nodeMatches(idNode, searchNeedles('2')), 'the number itself still matches');
 assert.ok(!nodeMatches(emailNode, searchNeedles('nobody@example.com')),
   'non-matching value still reports no match');
 

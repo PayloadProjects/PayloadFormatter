@@ -153,23 +153,16 @@ export function childAt(node, index) {
   return node.kind === 'json' ? jsonChild(node, index) : xmlChild(node, index);
 }
 
-// Users routinely paste values copied from formatted JSON/XML, quotes included
-// ("email": "user1@example.com" copies as "user1@example.com" — or as a
-// fragment like `"housecash` when they grab it mid-typing). Keep the literal
-// query and add the de-quoted variant as an extra candidate: stripping only
-// ever widens the search, never narrows it. Quotes are stripped from either
-// end independently, so lone leading/trailing quotes work, not just pairs.
-//
-// The returned needles are candidates in order of preference: find() searches
-// with the first one that has any match, so a quoted query (`"SU"`) finds
-// exactly the quoted text when it exists and only falls back to the bare
-// text (which also matches inside other words) when it does not.
+// The search needles for a query: the query itself, outer spaces dropped and
+// lowercased unless Match case is on. Nothing else is rewritten; quotes in
+// particular are matched literally (see below).
 export function searchNeedles(query, { caseSensitive = false } = {}) {
   const trimmed = String(query || '').trim();
   const base = caseSensitive ? trimmed : trimmed.toLowerCase();
-  if (!base) return [];
-  const inner = base.replace(/^['"]+|['"]+$/g, '').trim();
-  return inner && inner !== base ? [base, inner] : [base];
+  // Quotes are matched literally against each row as it is displayed
+  // (`"key": "value"`, `attr="value"`), so `"u` finds keys and values that
+  // start with u and a copied `"user1@example.com` still finds its row.
+  return base ? [base] : [];
 }
 
 // Case folding for matching and highlighting. Lowercase unless the current
