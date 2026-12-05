@@ -6,13 +6,19 @@ const [html, css, editorCss, app, editorJs, treeCss, treeJs] = await Promise.all
     .map((file) => readFile(new URL(file, import.meta.url), 'utf8')),
 );
 
-// The Wrap control lives next to the payload type badge in the editor strip.
-// The strip-meta block nests the tree actions div; the divider follows it.
-const stripMeta = html.match(/<div class="editor-strip-meta"[^>]*>([\s\S]*?)<\/div>\s*<span class="strip-divider"/)?.[1];
+// The Wrap control and the tree actions share the editor strip's meta group;
+// the payload type badge sits in the footer beside the line count.
+// The strip-meta block nests the tree actions div; the actions group follows it.
+const stripMeta = html.match(/<div class="editor-strip-meta"[^>]*>([\s\S]*?)<\/div>\s*<div class="actions"/)?.[1];
 assert.ok(stripMeta, 'editor strip meta exists');
+assert.ok(!html.includes('strip-divider'), 'no divider line between Wrap and the actions');
 assert.deepEqual([...stripMeta.matchAll(/<(?:button|span)\b[^>]*id="([^"]+)"/g)].map((m) => m[1]),
-  ['wrapToggleBtn', 'treeExpandAll', 'treeCollapseAll', 'typeBadge'],
-  'Wrap, tree actions and badge sit in that order');
+  ['wrapToggleBtn', 'treeExpandAll', 'treeCollapseAll'],
+  'Wrap, then the tree actions');
+const statusMeta = html.match(/<div class="status-meta">([\s\S]*?)<\/div>/)?.[1];
+assert.ok(statusMeta?.includes('id="typeBadge"'), 'the type badge sits in the footer');
+const headerTools = html.match(/<div class="header-tools">([\s\S]*?)id="epochPopover"/)?.[1];
+assert.ok(headerTools?.includes('id="inspectorToggleBtn"'), 'the Inspector switch sits in the header');
 assert.match(stripMeta, /id="wrapToggleBtn"[^>]*aria-pressed="false"/,
   'wrap toggle starts unpressed');
 assert.match(stripMeta, /title="Wrap long lines"/,
@@ -91,10 +97,10 @@ assert.match(editorJs, /'\.cm-line': \{ padding: '0 12px' \}/, 'editor lines hav
 
 // Cache-busted asset versions cover every touched file.
 for (const [asset, version] of [
-  ['src/styles/style.css', 'nocturne-v5'],
-  ['src/app.js', 'nocturne-v6'],
-  ['src/styles/text-editor.css', 'nocturne-v3'],
-  ['src/styles/tree-view.css', 'nocturne-v2'],
+  ['src/styles/style.css', 'inkpaper-v1'],
+  ['src/app.js', 'inkpaper-v1'],
+  ['src/styles/text-editor.css', 'inkpaper-v1'],
+  ['src/styles/tree-view.css', 'inkpaper-v1'],
 ]) {
   assert.match(html, new RegExp(`\\./${asset.replace('.', '\\.')}\\?v=${version}`),
     `${asset} carries the new cache-busting version`);
@@ -105,7 +111,7 @@ for (const [asset, version] of [
 const strip = html.match(/<div class="editor-strip"[^>]*>([\s\S]*?)<\/div>\s*<div class="editor-body"/)?.[1];
 assert.ok(strip, 'single editor strip exists');
 for (const id of ['viewTextBtn', 'viewTreeBtn', 'treeSearch', 'treePrev', 'treeNext',
-  'treeMatchCount', 'wrapToggleBtn', 'treeExpandAll', 'treeCollapseAll', 'typeBadge']) {
+  'treeMatchCount', 'wrapToggleBtn', 'treeExpandAll', 'treeCollapseAll']) {
   assert.ok(strip.includes(`id="${id}"`), `${id} lives in the single strip`);
 }
 assert.ok(!html.includes('tree-tools'), 'the second tree-tools row is gone');

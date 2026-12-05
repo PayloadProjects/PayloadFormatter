@@ -9,12 +9,12 @@
   --compare-removed-mark: #f0737d;
   --compare-changed-bg: #352a12;
   --compare-changed-mark: #f0b45b;
-  --compare-moved-bg: #1b2747;
-  --compare-moved-mark: #8aa4ff;
+  --compare-moved-bg: #33325a;
+  --compare-moved-mark: #b4b2ff;
   --compare-inline-bg: #6a4f1a;
-  --compare-spacer-a: #121722;
-  --compare-spacer-b: #1d2433;
-  --compare-ignored-bg: #1b2030;
+  --compare-spacer-a: #26272e;
+  --compare-spacer-b: #30313a;
+  --compare-ignored-bg: #2b2c33;
   --compare-match-bg: #ffd166;
   --compare-match-text: #1a1f2b;
   --compare-added-map: var(--compare-added-mark);
@@ -28,7 +28,7 @@
   --compare-added-map: #249a70;
   --compare-removed-map: #d8476a;
   --compare-changed-map: #d9a520;
-  --compare-moved-map: #6f68e0;
+  --compare-moved-map: #5b52f0;
   --compare-edge: 2px;
   --compare-stripe: 4px;
   --compare-added-bg: #cdeedb;
@@ -37,14 +37,14 @@
   --compare-removed-mark: #a3163a;
   --compare-changed-bg: #fbeec4;
   --compare-changed-mark: #7f4d05;
-  --compare-moved-bg: #d9d8fb;
-  --compare-moved-mark: #3730a3;
+  --compare-moved-bg: #ebeafe;
+  --compare-moved-mark: #3b32c4;
   --compare-inline-bg: #f8d873;
   --compare-inline-edge: inset 0 -2px 0 #b8860b;
-  --compare-spacer-a: #eceefb;
-  --compare-spacer-b: #d9dcf4;
-  --compare-ignored-bg: #e2e5f8;
-  --compare-match-bg: #c7b8ff;
+  --compare-spacer-a: #fcfcfd;
+  --compare-spacer-b: #ececf0;
+  --compare-ignored-bg: #f4f4f7;
+  --compare-match-bg: #fde68a;
   --compare-match-text: #1a1f2b;
 }
 

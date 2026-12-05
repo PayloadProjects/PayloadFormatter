@@ -1,4 +1,5 @@
 import { createTreeView } from './tree-view.js';
+import { setCountLabel } from '../editor/text-search.js';
 
 const VIEW_STORAGE_KEY = 'payload-formatter:view:v1';
 const LARGE_TREE_CHARS = 512 * 1024;
@@ -115,15 +116,14 @@ export function createTreeController({ getText, detectMode, setStatus, nextPaint
   function showCount(result, query = lastQuery) {
     if (!countLabel) return;
     if (!query) {
-      countLabel.textContent = '';
+      setCountLabel(countLabel, '');
     } else if (!result || result.total === 0) {
-      countLabel.textContent = result?.truncated ? 'No matches yet' : 'No matches';
+      setCountLabel(countLabel, '0 / 0', result?.truncated ? 'No matches yet' : 'No matches', true);
     } else {
       const total = `${result.total}${result.truncated ? '+' : ''}`;
-      // No current match yet (a restored search): show the total only.
-      countLabel.textContent = result.index >= 0
-        ? `${result.index + 1} / ${total}`
-        : `${total} ${result.total === 1 ? 'match' : 'matches'}`;
+      // No current match yet (a restored search): "– / 43".
+      setCountLabel(countLabel, `${result.index >= 0 ? result.index + 1 : '–'} / ${total}`,
+        `${total} ${result.total === 1 ? 'match' : 'matches'}`);
     }
   }
 

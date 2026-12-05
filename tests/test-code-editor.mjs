@@ -322,12 +322,14 @@ host.addEventListener('input', () => { inputs += 1; });
   assert.equal(count.textContent, '3 / 3', 'the arrows step too, wrapping around');
 
   await type('nothing-here');
-  assert.equal(count.textContent, 'No matches');
+  assert.equal(count.textContent, '0 / 0', 'nothing found shows a compact 0 / 0');
+  assert.equal(count.title, 'No matches', 'the full wording is the tooltip');
 
   await type('user');
   appHost.value = '{"a":"user"}';
   await sleep(300);
-  assert.equal(count.textContent, '1 match', 'the count follows a new payload');
+  assert.equal(count.textContent, '– / 1', 'the count follows a new payload');
+  assert.equal(count.title, '1 match', 'with the full wording as the tooltip');
 
   key('Escape');
   assert.equal(box.value, '', 'Escape clears the search');

@@ -109,6 +109,7 @@ for (const mode of ['json', 'xml']) {
     },
     sessionStorage: { getItem: () => 'tree', setItem() {} },
     setTimeout, clearTimeout,
+    setCountLabel: (label, value) => { if (label) label.textContent = value; },
     createTreeView: () => ({
       clear() {},
       show: (source, detectedMode) => {
@@ -121,7 +122,7 @@ for (const mode of ['json', 'xml']) {
     }),
   });
   const script = controllerSource
-    .replace(/^import[^\n]+\n/, '')
+    .replace(/^import[^\n]+\n/gm, '')
     .replace('export function createTreeController', 'function createTreeController');
   vm.runInContext(script, context);
   const controller = context.createTreeController({

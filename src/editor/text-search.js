@@ -7,6 +7,22 @@
 const SEARCH_DEBOUNCE_MS = 150;
 const COUNT_DEBOUNCE_MS = 250;
 
+// The search box's compact count ("3 / 120", "0 / 0"): the full wording is
+// the tooltip and what screen readers hear, and a search that finds nothing
+// tints the whole box.
+export function setCountLabel(label, text, title = '', noMatch = false) {
+  label.textContent = text;
+  if (title) {
+    label.title = title;
+    label.setAttribute('aria-label', title);
+  } else {
+    label.removeAttribute('title');
+    label.removeAttribute('aria-label');
+  }
+  const box = label.closest('.strip-search');
+  if (box) box.dataset.noMatch = String(noMatch);
+}
+
 export function createTextSearch({ editor, editorHost, isTextView, isPreview, onSearchChange }) {
   const input = document.querySelector('#textSearch');
   const prevBtn = document.querySelector('#textPrev');
@@ -110,20 +126,19 @@ export function createTextSearch({ editor, editorHost, isTextView, isPreview, on
     clearTimeout(countTimer);
     if (!countLabel) return;
     if (!lastQuery.trim()) {
-      countLabel.textContent = '';
+      setCountLabel(countLabel, '');
       return;
     }
     const { total, index, truncated } = api.stats();
-    const scope = isPreview() ? ' in preview' : '';
+    const scope = isPreview() ? ' in the preview' : '';
     if (total === 0) {
-      countLabel.textContent = `No matches${scope}`;
+      setCountLabel(countLabel, '0 / 0', `No matches${scope}`, true);
     } else {
       const amount = `${total}${truncated ? '+' : ''}`;
       // The current match's position is unknown when the caret is not on a
       // match, or the match lies past the counting cap: show the total only.
-      countLabel.textContent = index >= 0
-        ? `${index + 1} / ${amount}${scope}`
-        : `${amount} ${total === 1 ? 'match' : 'matches'}${scope}`;
+      setCountLabel(countLabel, `${index >= 0 ? index + 1 : '–'} / ${amount}`,
+        `${amount} ${total === 1 ? 'match' : 'matches'}${scope}`);
     }
   }
 

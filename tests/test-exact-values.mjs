@@ -124,11 +124,11 @@ assert.equal(formatValidJson('['.repeat(200) + ']'.repeat(200)).duplicates.count
   assert.match(app, /else if \(result\.warning\) \{[\s\S]*?'warning'\)/, 'duplicate keys show as a warning, not plain success');
   assert.match(css, /@media \(max-width: 820px\) \{[\s\S]*?\.window-bar \{ grid-row: 2; grid-column: 1 \/ -1; \}/,
     'on narrow screens the window tabs get their own row');
-  assert.match(css, /\.window-tab \{ flex: 0 1 auto; min-width: 112px;/, 'crowded tabs scroll instead of shrinking to a letter');
+  assert.match(css, /\.window-tab \{ flex: 0 1 auto; min-width: 104px;/, 'crowded tabs scroll instead of shrinking to a letter');
   assert.match(app, /is-active'\)\?\.scrollIntoView/, 'the active tab stays in view');
   assert.match(css, /\.editor-frame \{ container: editor-frame \/ inline-size; \}/, 'the toolbar adapts to the card, not the window');
-  assert.match(css, /@container editor-frame \(max-width: 1100px\)/);
-  assert.match(editorCss, /\.strip-search \{\s*min-width: 120px;\s*flex: 1 1 120px;/, 'the search box shrinks before the toolbar wraps');
+  assert.match(css, /@container editor-frame \(max-width: 1200px\)/);
+  assert.match(editorCss, /\.strip-search \{\s*min-width: min-content;\s*flex: 1 1 176px;\s*overflow: hidden;/, 'the search box shrinks before the toolbar wraps, never below its own controls');
   for (const id of ['treeExpandAll', 'treeCollapseAll', 'copyBtn']) {
     assert.match(html, new RegExp(`id="${id}"[^>]*aria-label=`), `${id} keeps its name when only its icon shows`);
   }

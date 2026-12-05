@@ -1,14 +1,14 @@
 /* ---- Tree view (loaded after style.css; uses its theme tokens) ---- */
 
-/* Text/Tree switch: the active option is a solid filled pill with white
-   bold text; the inactive one is plain grey text. */
+/* Text/Tree switch: the active option sits on a raised surface with a
+   soft shadow; the inactive ones are plain grey text. */
 .view-toggle {
   flex: 0 0 auto;
   display: inline-flex;
   padding: 2px;
   gap: 2px;
   border: 1px solid var(--button-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--inset);
 }
 
@@ -34,7 +34,7 @@
   background: var(--selected-bg);
   color: var(--seg-active-fg);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  box-shadow: var(--seg-shadow);
 }
 
 /* The frame's data-view decides which pane is visible. */
