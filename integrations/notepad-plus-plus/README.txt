@@ -1,7 +1,7 @@
 Payload Formatter for Notepad++
 ===============================
 
-Format JSON or XML in Notepad++ with one shortcut (Ctrl+Alt+Shift+F),
+Format JSON or XML in Notepad++ with one shortcut (Ctrl+F6),
 using the same formatter as the Payload Formatter website.
 
 * Formats the whole tab, or only the selected text if something is selected.
@@ -121,19 +121,27 @@ STEP 3 - Add it to the menu
 5. Click OK, then close and reopen Notepad++.
 
 
-STEP 4 - Give it a shortcut
----------------------------
-1. Settings > Shortcut Mapper...
-2. Open the "Plugin commands" tab.
-3. Find "Format JSON or XML" (type it in the Filter box at the bottom)
-   and double-click it.
-4. Tick Ctrl, Alt and Shift, choose F, click OK.
-   If those keys are already used, Shortcut Mapper says so: pick others.
+STEP 4 - Shortcut to use
+------------------------
+1. The first time after starting Notepad++, go to
+   Plugins > NppExec > Execute NppExec Script...  or simply press F6,
+   pick "Format JSON or XML" and click OK.
+2. From then on use
+   Plugins > NppExec > Execute Previous NppExec Script  or Ctrl+F6.
+
+Ctrl+F6 repeats the last NppExec script you ran. If you run a different
+NppExec script in between, press F6 and pick "Format JSON or XML" again.
+
+Optional - a shortcut that always formats (even after other scripts):
+1. Settings > Shortcut Mapper...  > "Plugin commands" tab.
+2. Find "Format JSON or XML" (Filter box at the bottom), double-click it.
+3. Pick free keys, for example Ctrl+Alt+Shift+F, and click OK.
+   (This needs Step 3, so the script is in the menu.)
 
 
 DONE
 ----
-Open any JSON or XML and press Ctrl+Alt+Shift+F.
+Open any JSON or XML and press Ctrl+F6 (F6 the first time).
 
 Working with the tree:
   Click a - / + box in the margin   collapse or expand that part
