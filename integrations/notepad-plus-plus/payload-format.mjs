@@ -74,8 +74,11 @@ function main(argv) {
     return 1;
   }
   // With a byte order mark, NppExec reads the file back as UTF-8 for sure.
-  writeFileSync(outputPath, `﻿${result.formatted}`, 'utf8');
-  process.stdout.write(`Payload Formatter: ${result.mode.toUpperCase()} formatted.${result.note ? ` ${result.note}` : ''}\n`);
+  writeFileSync(outputPath, `\uFEFF${result.formatted}`, 'utf8');
+  // The first line is fixed ("Payload Formatter: JSON formatted.") so the
+  // NppExec script can read it and switch the tab to JSON or XML; notes
+  // follow on a line of their own.
+  process.stdout.write(`Payload Formatter: ${result.mode.toUpperCase()} formatted.\n${result.note ? `${result.note}\n` : ''}`);
   return 0;
 }
 

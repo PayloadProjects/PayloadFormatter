@@ -1,5 +1,7 @@
 // Payload Formatter: formats the JSON or XML in the current tab, or only the
 // selected text when something is selected. Ctrl+Z undoes it.
+// A whole tab is also switched to the JSON or XML language, which gives it
+// a collapsible tree (fold markers); a selection keeps the tab's language.
 // Needs Node.js and payload-format.mjs in
 // <Notepad++ plugins config folder>\PayloadFormatter\ (see README.txt).
 npp_console ?
@@ -15,9 +17,22 @@ set local sel_end = $(MSG_RESULT)
 if $(sel_start) != $(sel_end) goto selection
 
 text_saveto $(pf_in) :u-
+// $(OUTPUT1) keeps the first line Node prints: "... JSON formatted." or "... XML formatted."
+npe_console local -- v+
 cmd /c del /q "$(pf_out)" 2>nul & node "$(pf_dir)\payload-format.mjs" "$(pf_in)" "$(pf_out)"
 if $(EXITCODE) != 0 goto failed
 text_loadfrom $(pf_out)
+// Set the tab's language so Notepad++ shows the payload as a tree:
+// fold markers in the margin, Alt+0 collapses all, Alt+Shift+0 expands.
+// 2030 = NPPM_SETCURRENTLANGTYPE; language 9 = XML, 57 = JSON.
+set local is_xml ~ strfind "$(OUTPUT1)" "XML formatted"
+set local is_json ~ strfind "$(OUTPUT1)" "JSON formatted"
+if $(is_xml) >= 0 goto lang_xml
+if $(is_json) < 0 goto done
+npp_sendmsg 2030 0 57
+goto done
+:lang_xml
+npp_sendmsg 2030 0 9
 goto done
 
 :selection
