@@ -163,11 +163,19 @@ const issues = createIssueHelper({
   isPreview: inLargeMode,
   isTree: () => treeController.isTree(),
   showText: () => treeController.setView('text'),
-  onFixed: async () => {
+  onFixed: async (count) => {
     await formatPayload();
-    if (!issues.current()) setStatus('Fixed. The payload is valid and formatted.', 'success');
+    if (!issues.current()) {
+      setStatus(count > 1
+        ? `Fixed ${count.toLocaleString()} problems. The payload is valid and formatted.`
+        : 'Fixed. The payload is valid and formatted.', 'success');
+    }
   },
-  onNext: (next) => setStatus(`Fixed one problem. Next: ${next.message} (line ${next.line.toLocaleString()}).`, 'warning'),
+  onNext: (next, count = 1) => setStatus(
+    `${count > 1 ? `Fixed ${count.toLocaleString()} problems` : 'Fixed one problem'}. `
+      + `${next.fix ? 'Next' : 'This one needs you'}: ${next.message} (line ${next.line.toLocaleString()}).`,
+    'warning',
+  ),
 });
 
 // Status bar: cursor position (text view, not in a read-only preview) and

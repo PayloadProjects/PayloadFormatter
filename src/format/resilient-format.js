@@ -453,6 +453,11 @@ export function recoverJsonForFormatting(input) {
       }
     : { text: original, repaired: false, notes: [] };
 }
+// Backslashes JSON rejects that only ever meant "this character, literally"
+// (shell, URL and Java-properties escaping: \' \& \= \: …). Dropping them keeps
+// the text as intended. Regex-style escapes (\. \d \( …) are left alone:
+// there the backslash carries meaning.
+export const NEEDLESS_ESCAPES = "'&=:!#@%;,<>~ ";
 export function repairKnownInvalidJsonEscapes(input) {
   const text = String(input ?? '');
   const out = [];
@@ -483,7 +488,7 @@ export function repairKnownInvalidJsonEscapes(input) {
 
     if (char === '\\' && index + 1 < text.length) {
       const next = text[index + 1];
-      if (next === "'" || next === '&') {
+      if (NEEDLESS_ESCAPES.includes(next)) {
         out.push(next);
         index += 1;
         changed = true;

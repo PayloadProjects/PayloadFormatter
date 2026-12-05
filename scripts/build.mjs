@@ -67,4 +67,29 @@ for (const file of files.filter(file => /\.(?:js|html)$/.test(file))) {
   }
   await writeFile(`dist/${file}`, source);
 }
+
+// Notepad++ download: the formatter bundled into one dependency-free file
+// for Node.js, the NppExec script and the install guide, loose and zipped.
+const { build } = await import('esbuild');
+const { zipFiles } = await import('./zip.mjs');
+const nppDir = 'dist/notepad-plus-plus';
+await mkdir(nppDir, { recursive: true });
+await build({
+  entryPoints: ['integrations/notepad-plus-plus/payload-format.mjs'],
+  outfile: `${nppDir}/payload-format.mjs`,
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node18',
+  legalComments: 'none',
+  logLevel: 'warning',
+});
+const nppFiles = ['payload-format.mjs', 'format-json-xml.nppexec.txt', 'README.txt'];
+for (const name of nppFiles.slice(1)) await copyFile(`integrations/notepad-plus-plus/${name}`, `${nppDir}/${name}`);
+const zip = zipFiles(await Promise.all(nppFiles.map(async (name) => ({
+  name: `PayloadFormatter-NotepadPlusPlus/${name}`,
+  data: await readFile(`${nppDir}/${name}`),
+}))));
+await writeFile('dist/payload-formatter-notepad-plus-plus.zip', zip);
+
 console.log('Static production files created in dist/');

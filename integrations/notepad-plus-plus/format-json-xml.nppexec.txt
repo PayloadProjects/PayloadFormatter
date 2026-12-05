@@ -1,0 +1,34 @@
+// Payload Formatter: formats the JSON or XML in the current tab, or only the
+// selected text when something is selected. Ctrl+Z undoes it.
+// Needs Node.js and payload-format.mjs in
+// <Notepad++ plugins config folder>\PayloadFormatter\ (see README.txt).
+npp_console ?
+// The old output is deleted first and Node runs through cmd, so a missing
+// Node.js (exit code 9009) can never load a stale result into the tab.
+set local pf_dir = $(PLUGINS_CONFIG_DIR)\PayloadFormatter
+set local pf_in = $(SYS.TEMP)\payload-format-in.txt
+set local pf_out = $(SYS.TEMP)\payload-format-out.txt
+sci_sendmsg 2143  // SCI_GETSELECTIONSTART
+set local sel_start = $(MSG_RESULT)
+sci_sendmsg 2145  // SCI_GETSELECTIONEND
+set local sel_end = $(MSG_RESULT)
+if $(sel_start) != $(sel_end) goto selection
+
+text_saveto $(pf_in) :u-
+cmd /c del /q "$(pf_out)" 2>nul & node "$(pf_dir)\payload-format.mjs" "$(pf_in)" "$(pf_out)"
+if $(EXITCODE) != 0 goto failed
+text_loadfrom $(pf_out)
+goto done
+
+:selection
+sel_saveto $(pf_in) :u-
+cmd /c del /q "$(pf_out)" 2>nul & node "$(pf_dir)\payload-format.mjs" "$(pf_in)" "$(pf_out)"
+if $(EXITCODE) != 0 goto failed
+sel_loadfrom $(pf_out)
+goto done
+
+:failed
+// Show why it was not formatted (the document is left unchanged).
+npp_console 1
+
+:done
