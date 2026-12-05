@@ -1,85 +1,117 @@
 Payload Formatter for Notepad++
 ===============================
 
-Formats the JSON or XML in the current Notepad++ tab with one shortcut, using
-the same formatter as the Payload Formatter website. With text selected, only
-the selection is formatted. Ctrl+Z undoes it.
+Format JSON or XML in Notepad++ with one shortcut (Ctrl+Alt+Shift+F),
+using the same formatter as the Payload Formatter website.
 
-It also fixes the common mistakes the website's "Fix all" button fixes:
-trailing commas, 'single quotes', True / False / None, unquoted names,
-curly quotes, needless backslashes such as \= and more. If a problem needs
-you, the document is left as it is and the NppExec console says what is
-wrong and on which line.
-
-Nothing leaves your computer: the formatting runs locally in Node.js.
-
-
-What you need
--------------
-* Notepad++ (Windows).
-* Node.js, version 18 or newer: https://nodejs.org (the LTS installer).
-  Check it in a Command Prompt with:  node --version
-* The NppExec plugin (free). In Notepad++: Plugins > Plugins Admin,
-  search for "NppExec", tick it and click Install. Notepad++ restarts.
+* Formats the whole tab, or only the selected text if something is selected.
+* Ctrl+Z undoes it. Windows line endings are kept.
+* Fixes the common mistakes by itself, like the website's "Fix all" button:
+  trailing commas, 'single quotes', True / False / None, unquoted names,
+  curly quotes, needless backslashes such as \= and more.
+* If a problem needs you, the document is left unchanged and the NppExec
+  console says what is wrong and on which line.
+* Nothing leaves your computer: it runs locally in Node.js.
 
 
-Install (about 2 minutes)
--------------------------
-1. Copy the program file.
+WHERE EACH FILE GOES
+--------------------
+Only ONE file is copied into a folder. The script is pasted into
+Notepad++, and this README is just the instructions.
 
-   In Notepad++ open Plugins > Open Plugins Folder... You now see the
-   "plugins" folder. Go into "config" inside it. (For a normal install
-   that is %APPDATA%\Notepad++\plugins\config.)
+  payload-format.mjs            -> copy into a folder   (Step 1)
+  format-json-xml.nppexec.txt   -> open it, copy its text, paste it
+                                   into NppExec          (Step 2)
+  README.txt                    -> instructions, nothing to place
 
-   Make a folder there named exactly:  PayloadFormatter
-   Copy payload-format.mjs into it, so you have:
 
-       ...\plugins\config\PayloadFormatter\payload-format.mjs
+BEFORE YOU START (one time)
+---------------------------
+1. Install Node.js (the "LTS" version): https://nodejs.org
+   To check it worked, open Command Prompt and type:  node --version
+2. Install the NppExec plugin in Notepad++:
+   Plugins > Plugins Admin... > search "NppExec" > tick it > Install.
+   Notepad++ restarts.
 
-2. Add the script.
 
-   Plugins > NppExec > Execute NppExec Script...   (or press F6)
-   Delete what is in the box, then paste everything from
-   format-json-xml.nppexec.txt.
-   Click Save..., type the name:  Format JSON or XML   and click Save.
-   Click OK once to try it on the current tab.
+STEP 1 - Put payload-format.mjs in place
+----------------------------------------
+1. Press Win+R, paste this line and press Enter:
 
-3. Put it in the menu.
+       %APPDATA%\Notepad++\plugins\config
 
-   Plugins > NppExec > Advanced Options...
-   * Under "Menu item", in "Associated script" pick  Format JSON or XML
-     ("Item name" fills in by itself).
-   * Click "Add/Modify".
-   * Tick "Place to the Macros submenu" (optional, handy).
-   * Click OK and restart Notepad++.
+2. In the folder that opens, make a new folder named exactly:
 
-4. Give it a shortcut.
+       PayloadFormatter
 
-   Settings > Shortcut Mapper... > "Plugin commands" tab.
-   Find "Format JSON or XML" (filter box at the bottom), double-click it,
-   choose  Ctrl + Alt + Shift + F  (or any free keys) and click OK.
-   If the keys are already used, Shortcut Mapper says so: pick others.
+3. Copy payload-format.mjs into that new folder. It should end up here:
 
-Done. Press Ctrl+Alt+Shift+F in any tab with JSON or XML.
+       C:\Users\<you>\AppData\Roaming\Notepad++\plugins\config\PayloadFormatter\payload-format.mjs
+
+   Portable Notepad++ (no installer): use the plugins\config folder next
+   to notepad++.exe instead, so the file is at
+   ...\plugins\config\PayloadFormatter\payload-format.mjs
+
+
+STEP 2 - Add the script
+-----------------------
+1. In Notepad++ press F6
+   (same as Plugins > NppExec > Execute NppExec Script...).
+2. Delete whatever is in the box.
+3. Open format-json-xml.nppexec.txt (in Notepad++ or Notepad),
+   select all of it (Ctrl+A), copy (Ctrl+C) and paste it into the box.
+4. Click Save..., type the name:  Format JSON or XML   and click Save.
+5. Optional: open a tab with some JSON and click OK to try it.
+
+
+STEP 3 - Add it to the menu
+---------------------------
+1. Plugins > NppExec > Advanced Options...
+2. In "Associated script" pick:  Format JSON or XML
+   ("Item name" fills in by itself).
+3. Click Add/Modify.
+4. Optional: tick "Place to the Macros submenu".
+5. Click OK, then close and reopen Notepad++.
+
+
+STEP 4 - Give it a shortcut
+---------------------------
+1. Settings > Shortcut Mapper...
+2. Open the "Plugin commands" tab.
+3. Find "Format JSON or XML" (type it in the Filter box at the bottom)
+   and double-click it.
+4. Tick Ctrl, Alt and Shift, choose F, click OK.
+   If those keys are already used, Shortcut Mapper says so: pick others.
+
+
+DONE
+----
+Open any JSON or XML and press Ctrl+Alt+Shift+F.
 
 The NppExec console stays as it was (closed stays closed) and only opens
 when a payload could not be formatted, to say why.
 
 
-If something goes wrong
+IF SOMETHING GOES WRONG
 -----------------------
-* "'node' is not recognized" in the console: install Node.js, then restart
-  Notepad++ so it sees the new PATH.
-* "Cannot find module ...payload-format.mjs": the file is not in
-  plugins\config\PayloadFormatter. Check the folder name and step 1.
-* "not formatted. Line 12, column 5: ..." : the payload has a problem
-  that can't be fixed safely by itself. Go to that line, fix it, run it
-  again. (Ctrl+G jumps to a line.)
-* Portable Notepad++: the config folder is the "plugins\config" folder
-  next to notepad++.exe; the script finds it either way.
+* "'node' is not recognized"
+    Node.js is not installed, or Notepad++ was open while you installed
+    it. Install Node.js, then close and reopen Notepad++.
+
+* "Cannot find module ...payload-format.mjs"
+    The file is not in plugins\config\PayloadFormatter. Check Step 1:
+    the folder name must be exactly PayloadFormatter.
+
+* "not formatted. Line 12, column 5: ..."
+    The payload has a problem that can't be fixed safely by itself.
+    Press Ctrl+G, go to that line, fix it, and run it again.
+
+* Nothing happens at all
+    Check that "Format JSON or XML" is in the Plugins > NppExec menu
+    (Step 3) and that the shortcut is set (Step 4).
 
 
-Other editors
+OTHER EDITORS
 -------------
 payload-format.mjs is an ordinary command:
 

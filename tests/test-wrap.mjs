@@ -17,6 +17,8 @@ assert.deepEqual([...stripMeta.matchAll(/<(?:button|span)\b[^>]*id="([^"]+)"/g)]
   'Wrap, then the tree actions');
 const statusMeta = html.match(/<div class="status-meta">([\s\S]*?)<\/div>/)?.[1];
 assert.ok(statusMeta?.includes('id="typeBadge"'), 'the type badge sits in the footer');
+assert.match(statusMeta, /<a id="nppDownload"[^>]*href="\.\/payload-formatter-notepad-plus-plus\.zip" download/,
+  'the footer links to the Notepad++ download the build creates');
 const headerTools = html.match(/<div class="header-tools">([\s\S]*?)id="epochPopover"/)?.[1];
 assert.ok(headerTools?.includes('id="inspectorToggleBtn"'), 'the Inspector switch sits in the header');
 assert.match(stripMeta, /id="wrapToggleBtn"[^>]*aria-pressed="false"/,

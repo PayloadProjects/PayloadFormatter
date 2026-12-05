@@ -514,6 +514,11 @@ button.danger:hover:not(:disabled) { color: var(--danger-text); border-color: va
    type shows; an unknown or empty payload has the issue bar or empty state. */
 .status-meta .type-badge { height: 20px; padding: 0 7px; font-size: 11px; }
 .status-meta .type-badge:not(.json):not(.xml) { display: none; }
+/* Notepad++ download: a quiet footer link that brightens on hover. */
+.npp-link { display: inline-flex; align-items: center; gap: 5px; margin: -3px -6px; padding: 3px 6px; border-radius: 6px; color: var(--muted); font-weight: 500; text-decoration: none; }
+.npp-link svg { display: block; flex: 0 0 auto; }
+.npp-link:hover { background: var(--inset); color: var(--accent-text); }
+.npp-link:focus-visible { outline: 2px solid var(--editor-focus); outline-offset: 1px; }
 
 .button-spinner { display: none; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
 .busy .button-spinner { display: inline-block; animation: spinner-turn .8s linear infinite; }
