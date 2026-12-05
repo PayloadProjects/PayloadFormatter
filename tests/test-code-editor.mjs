@@ -204,6 +204,21 @@ host.addEventListener('input', () => { inputs += 1; });
   host.select();
   assert.equal(api.selectedText(), '', 'multi-line selections do not seed the search box');
 
+  // Regressions: outer spaces, escaped quotes, quoted queries, Match case.
+  host.value = '{\n  "status": "SUCCESS",\n  "note": "the issue is here",\n  "q": "say \\"hi\\""\n}';
+  api.setQuery(' the issue is ');
+  assert.equal(api.stats().total, 1, 'outer spaces in the query are ignored');
+  assert.equal(api.setQuery('say "hi"'), 'say \\"hi\\"', 'a value typed as it reads finds its JSON-escaped spelling');
+  assert.equal(api.stats().total, 1);
+  api.setQuery('"SU');
+  assert.equal(api.stats().total, 1, 'a quoted query matches the quoted text only, not "issue"');
+  api.setQuery('su');
+  assert.equal(api.stats().total, 2, 'without Match case, su also finds "issue"');
+  api.setQuery('SU', { caseSensitive: true });
+  assert.equal(api.stats().total, 1, 'Match case finds only SUCCESS');
+  api.setQuery('su', { caseSensitive: true });
+  assert.equal(api.stats().total, 1, 'Match case finds only lowercase su');
+
   api.setQuery('');
   assert.equal(api.next(), false, 'an empty query finds nothing');
   assert.equal(host.querySelectorAll('.cm-searchMatch').length, 0, 'clearing the query clears highlights');

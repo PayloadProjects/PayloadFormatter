@@ -9,7 +9,7 @@ const MAX_TREE_CHARS = 10 * 1024 * 1024;
 // Connects the Text/Tree toggle, the tree toolbar and the tree itself to the
 // rest of the app. app.js supplies the payload and the formatter; this module
 // never reads the editor directly, so large-payload mode keeps working.
-export function createTreeController({ getText, detectMode, setStatus, nextPaint, onFormat, onPasteText, onTreeHide, getTreeRestore, onSelect, onViewChange }) {
+export function createTreeController({ getText, detectMode, setStatus, nextPaint, onFormat, onPasteText, onTreeHide, getTreeRestore, onSelect, onViewChange, onSearchChange }) {
   const frame = document.querySelector('#editorFrame');
   const textBtn = document.querySelector('#viewTextBtn');
   const treeBtn = document.querySelector('#viewTreeBtn');
@@ -18,6 +18,7 @@ export function createTreeController({ getText, detectMode, setStatus, nextPaint
   const prevBtn = document.querySelector('#treePrev');
   const nextBtn = document.querySelector('#treeNext');
   const countLabel = document.querySelector('#treeMatchCount');
+  const caseBtn = document.querySelector('#treeMatchCase');
   const expandBtn = document.querySelector('#treeExpandAll');
   const collapseBtn = document.querySelector('#treeCollapseAll');
 
@@ -63,6 +64,11 @@ export function createTreeController({ getText, detectMode, setStatus, nextPaint
       runSearch();
     }
   });
+  caseBtn?.addEventListener('click', () => {
+    setCase(caseBtn.getAttribute('aria-pressed') !== 'true');
+    if (search?.value.trim()) runSearch();
+    onSearchChange?.();
+  });
   prevBtn?.addEventListener('click', () => showCount(tree.step(-1)));
   nextBtn?.addEventListener('click', () => showCount(tree.step(1)));
 
@@ -85,13 +91,25 @@ export function createTreeController({ getText, detectMode, setStatus, nextPaint
   });
 
   let lastQuery = '';
+  let caseSensitive = false;
+  function queryKey() {
+    const query = search.value.trim();
+    return query && `${caseSensitive ? 'Aa' : 'aa'}:${query}`;
+  }
   function searchPending() {
-    return search.value.trim().toLowerCase() !== lastQuery;
+    return queryKey() !== lastQuery;
   }
 
-  function runSearch() {
-    lastQuery = search.value.trim().toLowerCase();
-    showCount(tree.find(search.value), lastQuery);
+  function setCase(on) {
+    caseSensitive = !!on;
+    caseBtn?.setAttribute('aria-pressed', String(caseSensitive));
+  }
+
+  // reveal: false keeps the tree where it is (a restored window search).
+  function runSearch({ reveal = true } = {}) {
+    lastQuery = queryKey();
+    showCount(tree.find(search.value, { caseSensitive, reveal }), lastQuery);
+    onSearchChange?.();
   }
 
   function showCount(result, query = lastQuery) {
@@ -101,7 +119,11 @@ export function createTreeController({ getText, detectMode, setStatus, nextPaint
     } else if (!result || result.total === 0) {
       countLabel.textContent = result?.truncated ? 'No matches yet' : 'No matches';
     } else {
-      countLabel.textContent = `${result.index + 1} / ${result.total}${result.truncated ? '+' : ''}`;
+      const total = `${result.total}${result.truncated ? '+' : ''}`;
+      // No current match yet (a restored search): show the total only.
+      countLabel.textContent = result.index >= 0
+        ? `${result.index + 1} / ${total}`
+        : `${total} ${result.total === 1 ? 'match' : 'matches'}`;
     }
   }
 
@@ -205,7 +227,9 @@ export function createTreeController({ getText, detectMode, setStatus, nextPaint
       tree.restoreOpen(restore.openPaths);
       if (restore.scrollTop) container.scrollTop = restore.scrollTop;
     }
-    if (search?.value.trim()) runSearch();
+    // Re-running the search after a rebuild must not jump to the first match
+    // when the tree is being put back where the user left it.
+    if (search?.value.trim()) runSearch({ reveal: !restore });
     else showCount(null, '');
     if (text.length >= LARGE_TREE_CHARS) setStatus('Tree ready.', 'success');
   }
@@ -238,5 +262,15 @@ export function createTreeController({ getText, detectMode, setStatus, nextPaint
     setView,
     showView,
     openPaths: () => tree.openPaths(),
+    // Per-window search: the box's text and Match case. setSearch only fills
+    // the box; the next refresh() runs it without moving the tree.
+    getSearch: () => ({ query: search?.value ?? '', caseSensitive }),
+    setSearch({ query = '', caseSensitive: on = false } = {}) {
+      clearTimeout(searchTimer);
+      if (search) search.value = query;
+      setCase(on);
+      lastQuery = '';
+      if (!query.trim()) showCount(null, '');
+    },
   };
 }

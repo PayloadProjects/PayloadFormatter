@@ -15,7 +15,7 @@ A fast JSON and XML formatter that runs entirely in your browser. Paste a payloa
 
 - Stays fast and editable on multi-megabyte payloads, because the editor (CodeMirror 6) only draws the visible lines
 - Line numbers, syntax colors, undo and redo, and the cursor position in the footer (`Ln 9, Col 22 (7 selected)`)
-- Search box with match count and next/previous
+- Search box with match count, next/previous and a Match case toggle. Outer spaces are ignored, `say "hi"` also finds the escaped `say \"hi\"`, and a quoted query like `"SU"` finds the quoted text exactly when it is there
 - Word wrap, with wrapped lines aligned under their own indentation
 - Clickable minimap beside the editor
 
@@ -30,6 +30,7 @@ A fast JSON and XML formatter that runs entirely in your browser. Paste a payloa
 
 - Up to 20 windows: named tabs you can rename and reorder
 - Each window remembers its own view, so one can stay in Compare while another stays in Text or Tree, including after a refresh
+- Each window keeps its own search text and scroll position; switching back never jumps to a search match
 - Each window has its own Back/Forward history of up to 100 payloads, which survives a refresh
 - History is compressed in your browser's storage, up to 500 MB in total; the oldest payloads are removed first once that is full
 

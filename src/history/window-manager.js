@@ -35,6 +35,11 @@ export function createWindowManager() {
     return {
       text: { scrollTop: 0, scrollLeft: 0, selStart: 0, selEnd: 0 },
       tree: { scrollTop: 0, openPaths: [] },
+      // Each window keeps its own search in each view.
+      search: {
+        text: { query: '', caseSensitive: false },
+        tree: { query: '', caseSensitive: false },
+      },
     };
   }
 

@@ -159,11 +159,25 @@ export function childAt(node, index) {
 // query and add the de-quoted variant as an extra candidate: stripping only
 // ever widens the search, never narrows it. Quotes are stripped from either
 // end independently, so lone leading/trailing quotes work, not just pairs.
-export function searchNeedles(query) {
-  const base = String(query || '').trim().toLowerCase();
+//
+// The returned needles are candidates in order of preference: find() searches
+// with the first one that has any match, so a quoted query (`"SU"`) finds
+// exactly the quoted text when it exists and only falls back to the bare
+// text (which also matches inside other words) when it does not.
+export function searchNeedles(query, { caseSensitive = false } = {}) {
+  const trimmed = String(query || '').trim();
+  const base = caseSensitive ? trimmed : trimmed.toLowerCase();
   if (!base) return [];
   const inner = base.replace(/^['"]+|['"]+$/g, '').trim();
   return inner && inner !== base ? [base, inner] : [base];
+}
+
+// Case folding for matching and highlighting. Lowercase unless the current
+// search asked for Match case; find() sets it before each search.
+const lowerCase = (text) => text.toLowerCase();
+let fold = lowerCase;
+export function setCaseSensitive(on) {
+  fold = on ? String : lowerCase;
 }
 
 // A needle with any of these characters may only match the row as it is
@@ -225,10 +239,10 @@ function jsonDisplayValue(value) {
 // display needles, the row text `"key": value`.
 export function jsonValueMatches(key, value, inArray, needles, context = displayContext(needles)) {
   const keyed = key !== null && !inArray;
-  const keyText = keyed ? String(key).toLowerCase() : '';
+  const keyText = keyed ? fold(String(key)) : '';
   if (keyed && includesAny(keyText, needles)) return true;
   const primitive = !isContainerValue(value);
-  const valueText = primitive ? String(value).toLowerCase() : '';
+  const valueText = primitive ? fold(String(value)) : '';
   if (primitive && includesAny(valueText, needles)) return true;
   if (!context) return false;
   // Containers display their child count (`{3}`, `[37,000]`).
@@ -237,7 +251,7 @@ export function jsonValueMatches(key, value, inArray, needles, context = display
   if (!escaped && !mayMatchDisplay(context, `${keyText}\u0000${primitive ? valueText : shown}`)) return false;
   const display = primitive ? jsonDisplayValue(value) : shown;
   const row = keyed ? `${JSON.stringify(key)}: ${display}` : display;
-  return includesAny(row.toLowerCase(), needles);
+  return includesAny(fold(row), needles);
 }
 
 const escapeXml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -267,17 +281,17 @@ function xmlNodeMatches(node, needles, context) {
   const raw = [node.key, node.text];
   for (const [name, value] of node.attrs || []) raw.push(name, value);
   for (const text of raw) {
-    if (text && includesAny(text.toLowerCase(), needles)) return true;
+    if (text && includesAny(fold(text), needles)) return true;
   }
   if (!context) return false;
   // The row text adds only markup, the child count and the CDATA marker.
   const cdata = node.cdata || node.type === 'cdata' ? '\u0000cdata' : '';
-  const haystack = `${raw.filter(Boolean).join('\u0000')}\u0000${node.count}${cdata}`.toLowerCase();
+  const haystack = fold(`${raw.filter(Boolean).join('\u0000')}\u0000${node.count}${cdata}`);
   if (!mayMatchDisplay(context, haystack)) return false;
   // Display text, plus entity-escaped text so a query copied from the raw
   // XML (`Tom &amp; Jerry`) still finds the decoded value.
   const row = xmlRowText(node);
-  return includesAny(row.toLowerCase(), needles) || includesAny(escapeXml(row).toLowerCase(), needles);
+  return includesAny(fold(row), needles) || includesAny(fold(escapeXml(row)), needles);
 }
 
 export function nodeMatches(node, needles) {
@@ -549,7 +563,7 @@ function xmlLabel(node) {
 // Case-insensitive match ranges for every needle, merged so overlapping
 // candidates (e.g. a quoted and a de-quoted needle) paint one span.
 export function highlightRanges(text, needles) {
-  const lower = String(text).toLowerCase();
+  const lower = fold(String(text));
   const ranges = [];
   for (const needle of needles || []) {
     if (!needle) continue;
@@ -729,8 +743,8 @@ export function createTreeView(container, { onCopyPath, onSelect } = {}) {
   function expandHiddenHit(li) {
     let expanded = false;
     for (const element of li.firstElementChild.querySelectorAll('.tree-long:not(.expanded)')) {
-      const shown = element.textContent.toLowerCase();
-      const full = element._show(element._full, false).toLowerCase();
+      const shown = fold(element.textContent);
+      const full = fold(element._show(element._full, false));
       if (paintNeedles.some((needle) => full.includes(needle) && !shown.includes(needle))) {
         toggleLong(element);
         expanded = true;
@@ -1076,30 +1090,40 @@ export function createTreeView(container, { onCopyPath, onSelect } = {}) {
     openPaths,
     restoreOpen,
 
-    find(query) {
+    // reveal: false counts and highlights the matches without moving to
+    // the first one, so restoring a window's search keeps its scroll.
+    find(query, { caseSensitive = false, reveal: jump = true } = {}) {
       clearHit();
       matches = [];
       current = -1;
       lastTruncated = false;
       matchPaths.clear();
-      needles = searchNeedles(query);
-      paintNeedles = displayNeedles(needles);
-      if (needles.length && root) {
+      setCaseSensitive(caseSensitive);
+      needles = [];
+      if (root) {
+        // Candidates in order (see searchNeedles): the first with a match wins.
         // The whole payload is searched; only the match list is capped.
-        const found = root.kind === 'json' ? findJsonMatches(root.value, needles) : findXmlMatches(root, needles);
-        matches = found.matches;
-        lastTruncated = found.truncated;
+        for (const candidate of searchNeedles(query, { caseSensitive })) {
+          needles = [candidate];
+          const found = root.kind === 'json' ? findJsonMatches(root.value, needles) : findXmlMatches(root, needles);
+          matches = found.matches;
+          lastTruncated = found.truncated;
+          if (matches.length) break;
+        }
         matchPaths = new Set(matches.map(path => path.join('/')));
       }
+      paintNeedles = displayNeedles(needles);
       // Single repaint pass over existing rows; never expand/materialize the
       // tree to mark hits. With empty needles paintRowHits unwraps, so clearing
       // the query cannot leave stale highlight spans behind.
       for (const li of container.querySelectorAll('.tree-node')) paintRowHits(li);
-      return matches.length ? go(0) : summary(lastTruncated);
+      return matches.length && jump ? go(0) : summary(lastTruncated);
     },
 
     step(direction) {
       if (!matches.length) return summary(lastTruncated);
+      // Nothing selected yet (a restored search): start from either end.
+      if (current < 0) return go(direction < 0 ? matches.length - 1 : 0);
       return go(current + direction);
     },
   };

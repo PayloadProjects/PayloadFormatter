@@ -132,7 +132,7 @@ const treeController = createTreeController({
 
 // The strip's text search box. It follows edits and payload swaps on its
 // own (the editor reports every document change).
-createTextSearch({
+const textSearch = createTextSearch({
   editor: syntaxEditor,
   editorHost: editor,
   isTextView: () => !treeController.isTree() && root.dataset.compare !== 'on',
@@ -837,6 +837,12 @@ function stashTreeUi(win) {
   win.ui.tree.openPaths = treeController.openPaths();
 }
 
+// Each window's search boxes (text and tree) are its own.
+function stashSearch(win) {
+  if (!win) return;
+  win.ui.search = { text: textSearch.get(), tree: treeController.getSearch() };
+}
+
 function restoreTextUi(win) {
   const ui = win.ui.text;
   try {
@@ -862,6 +868,7 @@ async function activateWindow(id, { stash = true } = {}) {
     historyTimer = 0;
     applyHistoryUpdate();
     stashTextUi(activeWindow);
+    stashSearch(activeWindow);
     // Under Compare the tree is hidden; it was noted when Compare opened.
     if (!activeWindow.comparing) stashTreeUi(activeWindow);
     const text = getPayloadText();
@@ -903,8 +910,11 @@ async function activateWindow(id, { stash = true } = {}) {
   next.view ??= 'text';
   treeController.showView(next.view);
   if (!next.comparing) compareView?.windowChanged(next.id, false);
+  // The tree runs its search when it rebuilds below, without moving.
+  treeController.setSearch(next.ui.search.tree);
   setPayloadText(text || '', { treeRestore: next.ui.tree });
   restoreTextUi(next);
+  textSearch.set(next.ui.search.text);
   syncSelection();
   syncHistoryNav();
   if (next.comparing) compareView?.windowChanged(next.id, true);
