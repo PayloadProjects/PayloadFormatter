@@ -168,6 +168,9 @@ assert.deepEqual(searchNeedles('"housecash'), ['"housecash', 'housecash'],
 assert.deepEqual(searchNeedles('housecash"'), ['housecash"', 'housecash'],
   'lone trailing quote also tries the de-quoted value');
 assert.deepEqual(searchNeedles('"'), ['"'], 'a single quote stays literal');
+assert.deepEqual(searchNeedles('  the issue  '), ['the issue'], 'outer spaces are ignored');
+assert.deepEqual(searchNeedles('"SU"', { caseSensitive: true }), ['"SU"', 'SU'],
+  'Match case keeps the query as typed');
 
 const people = parseTree(JSON.stringify([{ email: 'user1@example.com', id: 2 }]), 'json');
 const person = childAt(people.root, 0);

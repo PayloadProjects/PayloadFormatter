@@ -37,9 +37,12 @@
 
 /* Toolbar search box (text and tree views share the look): one inset
    field holding the icon, the query, the "3 / 41" count and ↑ ↓. */
+/* Never narrower than its own controls (min-content): when the toolbar runs
+   out of room it wraps instead of the controls spilling over neighbours. */
 .strip-search {
-  min-width: 120px;
-  flex: 1 1 120px;
+  min-width: min-content;
+  flex: 1 1 176px;
+  overflow: hidden;
   max-width: 420px;
   height: 28px;
   display: flex;
@@ -47,14 +50,21 @@
   gap: 6px;
   padding: 0 4px 0 10px;
   border: 1px solid var(--button-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--inset);
   color: var(--faint);
+  transition: border-color .12s ease, box-shadow .15s ease;
 }
-.strip-search:focus-within { border-color: var(--editor-focus); box-shadow: 0 0 0 1px var(--editor-focus); }
+.strip-search:focus-within { border-color: var(--editor-focus); box-shadow: 0 0 0 3px var(--focus-ring); }
+/* Nothing found: the count turns red and so does the box's border. */
+.strip-search[data-no-match="true"] { border-color: color-mix(in srgb, var(--error) 55%, var(--button-border)); }
+.strip-search[data-no-match="true"]:focus-within { border-color: var(--error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 18%, transparent); }
+.strip-search[data-no-match="true"] .text-match-count, .strip-search[data-no-match="true"] .tree-match-count { color: var(--error); }
 .strip-search-icon { flex: 0 0 auto; display: block; }
 .strip-search input {
-  min-width: 40px;
+  /* width 0: the input's default width must not count as content. */
+  width: 0;
+  min-width: 48px;
   flex: 1 1 auto;
   height: 26px;
   padding: 0;
@@ -67,8 +77,12 @@
 .strip-search input:focus { outline: none; }
 .strip-search input::placeholder { color: var(--editor-placeholder); font-family: var(--font-ui); font-size: 13px; }
 .strip-search input::-webkit-search-cancel-button { display: none; }
-.strip-search button { width: 22px; height: 22px; min-height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--soft); font-size: 13px; }
-.text-match-count, .tree-match-count { flex: 0 0 auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.strip-search button { flex: 0 0 auto; width: 22px; height: 22px; min-height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--soft); font-size: 13px; }
+.strip-search .match-case-btn { width: auto; padding: 0 5px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.strip-search .match-case-btn[aria-pressed="true"] { background: var(--pressed-bg); color: var(--accent-text); }
+/* The count is a readout, not text to select, and takes no room when empty. */
+.text-match-count, .tree-match-count { flex: 0 0 auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; user-select: none; -webkit-user-select: none; cursor: default; }
+.text-match-count:empty, .tree-match-count:empty { display: none; }
 .text-search { min-width: 40px; flex: 1 1 auto; }
 /* Narrow screens: the search gets its own full-width row. */
 @media (max-width: 520px) {

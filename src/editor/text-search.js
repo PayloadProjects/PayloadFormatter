@@ -1,4 +1,5 @@
-// Text-view search box in the editor strip: type to find (case-insensitive),
+// Text-view search box in the editor strip: type to find (case-insensitive
+// unless Match case is on; outer spaces ignored),
 // Enter / Shift+Enter or the arrows to step through matches, Escape to
 // clear. Matches are highlighted in the editor and counted ("3 / 120").
 // Ctrl/Cmd+F anywhere in text view focuses the box, so the browser's own
@@ -6,17 +7,41 @@
 const SEARCH_DEBOUNCE_MS = 150;
 const COUNT_DEBOUNCE_MS = 250;
 
-export function createTextSearch({ editor, editorHost, isTextView, isPreview }) {
+// The search box's compact count ("3 / 120", "0 / 0"): the full wording is
+// the tooltip and what screen readers hear, and a search that finds nothing
+// tints the whole box.
+export function setCountLabel(label, text, title = '', noMatch = false) {
+  label.textContent = text;
+  if (title) {
+    label.title = title;
+    label.setAttribute('aria-label', title);
+  } else {
+    label.removeAttribute('title');
+    label.removeAttribute('aria-label');
+  }
+  const box = label.closest('.strip-search');
+  if (box) box.dataset.noMatch = String(noMatch);
+}
+
+export function createTextSearch({ editor, editorHost, isTextView, isPreview, onSearchChange }) {
   const input = document.querySelector('#textSearch');
   const prevBtn = document.querySelector('#textPrev');
   const nextBtn = document.querySelector('#textNext');
   const countLabel = document.querySelector('#textMatchCount');
+  const caseBtn = document.querySelector('#textMatchCase');
   const api = editor?.search;
-  if (!input || !api) return { refresh() {} };
+  if (!input || !api) return { refresh() {}, get: () => ({ query: '', caseSensitive: false }), set() {} };
 
   let searchTimer = 0;
   let countTimer = 0;
   let lastQuery = '';
+  let caseSensitive = false;
+
+  caseBtn?.addEventListener('click', () => {
+    setCase(!caseSensitive);
+    clearTimeout(searchTimer);
+    runSearch();
+  });
 
   input.addEventListener('input', () => {
     clearTimeout(searchTimer);
@@ -68,12 +93,20 @@ export function createTextSearch({ editor, editorHost, isTextView, isPreview }) 
     input.select();
   }
 
-  function runSearch() {
+  function setCase(on) {
+    caseSensitive = !!on;
+    caseBtn?.setAttribute('aria-pressed', String(caseSensitive));
+  }
+
+  // jump: false applies the query without moving the cursor or scroll
+  // (a window's own search put back on switching to it).
+  function runSearch({ jump = true } = {}) {
     lastQuery = input.value;
-    api.setQuery(lastQuery);
-    if (lastQuery) api.next();
+    api.setQuery(lastQuery, { caseSensitive });
+    if (jump && lastQuery.trim()) api.next();
     setButtons();
     showCount();
+    onSearchChange?.();
   }
 
   function step(direction) {
@@ -84,7 +117,7 @@ export function createTextSearch({ editor, editorHost, isTextView, isPreview }) 
   }
 
   function setButtons() {
-    const enabled = !!lastQuery;
+    const enabled = !!lastQuery.trim();
     if (prevBtn) prevBtn.disabled = !enabled;
     if (nextBtn) nextBtn.disabled = !enabled;
   }
@@ -92,26 +125,34 @@ export function createTextSearch({ editor, editorHost, isTextView, isPreview }) 
   function showCount() {
     clearTimeout(countTimer);
     if (!countLabel) return;
-    if (!lastQuery) {
-      countLabel.textContent = '';
+    if (!lastQuery.trim()) {
+      setCountLabel(countLabel, '');
       return;
     }
     const { total, index, truncated } = api.stats();
-    const scope = isPreview() ? ' in preview' : '';
+    const scope = isPreview() ? ' in the preview' : '';
     if (total === 0) {
-      countLabel.textContent = `No matches${scope}`;
+      setCountLabel(countLabel, '0 / 0', `No matches${scope}`, true);
     } else {
       const amount = `${total}${truncated ? '+' : ''}`;
       // The current match's position is unknown when the caret is not on a
       // match, or the match lies past the counting cap: show the total only.
-      countLabel.textContent = index >= 0
-        ? `${index + 1} / ${amount}${scope}`
-        : `${amount} ${total === 1 ? 'match' : 'matches'}${scope}`;
+      setCountLabel(countLabel, `${index >= 0 ? index + 1 : '–'} / ${amount}`,
+        `${amount} ${total === 1 ? 'match' : 'matches'}${scope}`);
     }
   }
 
   return {
     // Re-counts after the app swaps the payload (window switch, history).
     refresh: showCount,
+    // Per-window search: what the box holds and whether Match case is on.
+    get: () => ({ query: input.value, caseSensitive }),
+    // Puts a window's search back, counted and highlighted, without moving.
+    set({ query = '', caseSensitive: on = false } = {}) {
+      clearTimeout(searchTimer);
+      input.value = query;
+      setCase(on);
+      runSearch({ jump: false });
+    },
   };
 }

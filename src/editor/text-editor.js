@@ -299,6 +299,7 @@ export function createSyntaxEditor(host) {
   // The strip search box's query; re-applied whenever the document is
   // replaced (a new payload gets a fresh editor state).
   let searchText = '';
+  let searchCase = false;
   const changeListeners = new Set();
   const findListeners = new Set();
   const cursorListeners = new Set();
@@ -408,10 +409,33 @@ export function createSyntaxEditor(host) {
     return needle.length === searchText.length ? needle : null;
   }
 
+  // The text and needle indexOf runs on: as-is under Match case, else the
+  // lowercased copies (null when lowercasing shifts offsets).
+  function haystack() {
+    return searchCase ? text() : foldedDocument();
+  }
+  function searchNeedle() {
+    return searchCase ? searchText : foldedNeedle();
+  }
+
+  // What to search for, in order of preference; the first with a match is
+  // used. Outer spaces are dropped. A value typed as it reads (`say "hi"`)
+  // also finds its escaped spelling in the payload (`say \"hi\"` in JSON,
+  // `say &quot;hi&quot;` in XML), and a quoted query (`"SU"`) finds the
+  // quoted text exactly, falling back to the bare text only without it.
+  function searchCandidates(raw) {
+    const query = String(raw ?? '').trim();
+    if (!query) return [''];
+    const json = JSON.stringify(query).slice(1, -1);
+    const xml = query.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const bare = query.replace(/^['"]+|['"]+$/g, '').trim();
+    return [...new Set([query, json, xml, bare].filter(Boolean))];
+  }
+
   // Calls visit(from, to) for each match in order; returning false stops.
   function forEachMatch(visit) {
-    const folded = foldedDocument();
-    const needle = foldedNeedle();
+    const folded = haystack();
+    const needle = searchNeedle();
     if (folded !== null && needle !== null) {
       for (let at = folded.indexOf(needle); at !== -1; at = folded.indexOf(needle, at + needle.length)) {
         if (visit(at, at + needle.length) === false) return;
@@ -425,8 +449,8 @@ export function createSyntaxEditor(host) {
   }
 
   function matchAfter(position) {
-    const folded = foldedDocument();
-    const needle = foldedNeedle();
+    const folded = haystack();
+    const needle = searchNeedle();
     if (folded !== null && needle !== null) {
       const at = folded.indexOf(needle, position);
       return at === -1 ? null : [at, at + needle.length];
@@ -441,8 +465,8 @@ export function createSyntaxEditor(host) {
   }
 
   function matchBefore(position) {
-    const folded = foldedDocument();
-    const needle = foldedNeedle();
+    const folded = haystack();
+    const needle = searchNeedle();
     if (folded !== null && needle !== null) {
       const start = position - needle.length;
       const at = start < 0 ? -1 : folded.lastIndexOf(needle, start);
@@ -482,7 +506,7 @@ export function createSyntaxEditor(host) {
   }
 
   function applySearchQuery() {
-    const query = new SearchQuery({ search: searchText, caseSensitive: false, literal: true });
+    const query = new SearchQuery({ search: searchText, caseSensitive: searchCase, literal: true });
     view.dispatch({ effects: setSearchQuery.of(query) });
   }
 
@@ -630,10 +654,24 @@ export function createSyntaxEditor(host) {
       reconfigure(language, languageFor(mode));
     },
     search: {
-      // Case-insensitive literal search, highlighted in the visible lines.
-      setQuery(text) {
-        searchText = String(text ?? '');
+      // Literal search (case-insensitive unless asked), highlighted in the
+      // visible lines.
+      // Options: { caseSensitive }. Picks the first candidate spelling
+      // with a match (see searchCandidates) and returns it.
+      setQuery(text, { caseSensitive = false } = {}) {
+        searchCase = !!caseSensitive;
+        const candidates = searchCandidates(text);
+        searchText = candidates[0];
+        if (candidates.length > 1) {
+          for (const candidate of candidates) {
+            searchText = candidate;
+            applySearchQuery();
+            if (matchAfter(0)) break;
+          }
+          if (!matchAfter(0)) searchText = candidates[0];
+        }
         applySearchQuery();
+        return searchText;
       },
       // Select and scroll to the next/previous match (wrapping around).
       // Returns false when there is no match.
