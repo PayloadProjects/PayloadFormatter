@@ -60,7 +60,9 @@ export const highlightStyle = HighlightStyle.define([
 
 export const editorTheme = EditorView.theme({
   '&': { height: '100%', color: 'var(--editor-text)', backgroundColor: 'var(--editor-bg)' },
-  '&.cm-focused': { outline: 'none', boxShadow: 'inset 0 0 0 1px var(--editor-focus)' },
+  // Focus shows on the editor card's own border (style.css), all the way
+  // round; a ring drawn in here would be cut off by the gutter and corners.
+  '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'inherit' },
   '.cm-content': { padding: '12px 0', caretColor: 'var(--editor-caret)' },
   '.cm-line': { padding: '0 12px' },

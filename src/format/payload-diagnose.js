@@ -9,6 +9,8 @@
 // { label, changes: [{ from, to, insert }] } in ascending, non-overlapping
 // order. diagnose() returns null when it finds nothing wrong.
 
+import { NEEDLESS_ESCAPES } from './resilient-format.js';
+
 const SNIPPET_CHARS = 24;
 
 export function diagnose(text, mode) {
@@ -62,6 +64,89 @@ export function applyFix(text, fix) {
     cursor = to;
   }
   return out + text.slice(cursor);
+}
+
+// Applies every unambiguous fix in turn, re-diagnosing after each, until the
+// payload is valid or a problem needs a person. Returns the new text, how
+// many fixes were applied, and the problem left (null when none).
+// maxSteps bounds the work; a fix that changes nothing stops the loop.
+export const MAX_FIX_ALL_STEPS = 200;
+export function fixAll(text, mode, { maxSteps = MAX_FIX_ALL_STEPS } = {}) {
+  let current = String(text ?? '');
+  let count = 0;
+  let issue = diagnose(current, mode);
+  while (issue?.fix && count < maxSteps) {
+    const next = applyFix(current, issue.fix);
+    if (next === current) break;
+    current = next;
+    count += 1;
+    issue = diagnose(current, mode);
+  }
+  return { text: current, count, issue };
+}
+
+// Curly quotes (from documents, chat apps and autocorrect) used where JSON
+// needs straight ones. Quotes inside straight-quoted strings are content
+// and stay as they are.
+const CURLY_DOUBLE = '\u201C\u201D\u201E\u201F\u2033';
+function everyCurlyQuoteFix(text) {
+  const changes = [];
+  const n = text.length;
+  let i = 0;
+  while (i < n) {
+    const ch = text[i];
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < n && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      i = j + 1;
+      continue;
+    }
+    if (CURLY_DOUBLE.includes(ch)) changes.push({ from: i, to: i + 1, insert: '"' });
+    i += 1;
+  }
+  return changes;
+}
+
+// Several values pasted one after another (log lines, JSON Lines): wrap
+// them in a list. Commas between later values are added by later fixes.
+function wrapInListFix(text, rootStart, rootEnd, label = 'Wrap them in a list') {
+  let end = text.length;
+  while (end > 0 && /\s/.test(text[end - 1])) end -= 1;
+  const changes = [{ from: rootStart, to: rootStart, insert: '[' }];
+  let k = rootEnd;
+  while (k < end && /\s/.test(text[k])) k += 1;
+  if (text[k] !== ',') changes.push({ from: rootEnd, to: rootEnd, insert: ',' });
+  changes.push({ from: end, to: end, insert: ']' });
+  return { label, changes };
+}
+
+function needlessEscapeFix(text) {
+  const changes = everyNeedlessEscapeFix(text);
+  return { label: changes.length > 1 ? 'Remove the backslashes' : 'Remove the backslash', changes };
+}
+
+// Every needless backslash (\= \' \: …) inside double-quoted strings.
+function everyNeedlessEscapeFix(text) {
+  const changes = [];
+  const n = text.length;
+  let i = 0;
+  let inString = false;
+  while (i < n) {
+    const ch = text[i];
+    if (!inString) {
+      if (ch === '"') inString = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '\\') {
+      if (NEEDLESS_ESCAPES.includes(text[i + 1] ?? '')) changes.push({ from: i, to: i + 1, insert: '' });
+      i += 2;
+      continue;
+    }
+    if (ch === '"') inString = false;
+    i += 1;
+  }
+  return changes;
 }
 
 // The same mistake usually repeats through a payload, so its fix covers them all
@@ -237,11 +322,15 @@ export function diagnoseJson(text) {
     const ctx = top();
     if (!ctx) {
       if (!rootDone) return null;
+      const another = text[start] === '{' || text[start] === '[';
       return issue({
-        message: 'Extra content after the end of the JSON',
-        hint: 'A JSON payload holds one value. Wrap several values in [ ] and separate them with commas.',
+        message: another ? 'More than one JSON value, one after another' : 'Extra content after the end of the JSON',
+        hint: another
+          ? 'A payload holds one value. Wrap them in [ ] with commas between to make a list, or keep only the one you need.'
+          : 'A JSON payload holds one value. Wrap several values in [ ] and separate them with commas.',
         from: start,
         to: Math.min(n, start + 1),
+        fix: another && rootStart >= 0 ? wrapInListFix(text, rootStart, lastEnd) : undefined,
       });
     }
     if (ctx.state === 'comma-or-end') return missingComma(start);
@@ -360,12 +449,26 @@ export function diagnoseJson(text) {
     if (ch === ',') {
       const ctx = top();
       if (!ctx) {
+        let after = i + 1;
+        while (after < n && isSpace(text.charCodeAt(after))) after += 1;
+        const listed = rootDone && rootStart >= 0 && (text[after] === '{' || text[after] === '[');
         return issue({
-          message: 'Unexpected comma',
-          hint: rootDone ? 'Wrap several values in [ ] to make a list.' : 'Remove the comma.',
+          message: listed ? 'More than one JSON value, separated by commas' : 'Unexpected comma',
+          hint: rootDone ? 'A payload holds one value. Wrap them in [ ] to make a list.' : 'Remove the comma.',
           from: i,
           to: i + 1,
-          fix: { label: 'Remove the comma', changes: [{ from: i, to: i + 1, insert: '' }] },
+          fix: listed
+            ? wrapInListFix(text, rootStart, lastEnd)
+            : { label: 'Remove the comma', changes: [{ from: i, to: i + 1, insert: '' }] },
+        });
+      }
+      if (ctx.ch === '{' && ctx.state === 'value' && ctx.lastComma < 0) {
+        return issue({
+          message: `Missing value after ${snippet(text.slice(lastStart, lastEnd))}`,
+          hint: 'Every property needs a value. Use null if it is empty.',
+          from: i,
+          to: i + 1,
+          fix: { label: 'Use null', changes: [{ from: i, to: i, insert: 'null' }] },
         });
       }
       if (ctx.state !== 'comma-or-end') {
@@ -477,14 +580,15 @@ export function diagnoseJson(text) {
             to: Math.min(n, bad.at + 6),
           });
         }
-        const removeSlash = bad.next === '\'';
+        const removeSlash = NEEDLESS_ESCAPES.includes(bad.next);
+        const shown = bad.next === ' ' ? 'A space' : bad.next === '\'' ? 'An apostrophe' : bad.next;
         return issue({
           message: `\\${bad.next} isn't a valid escape in JSON`,
-          hint: removeSlash ? 'An apostrophe needs no backslash in JSON text.' : 'Write a literal backslash as \\\\.',
+          hint: removeSlash ? `${shown} needs no backslash in JSON text.` : 'Write a literal backslash as \\\\.',
           from: bad.at,
           to: bad.at + 2,
           fix: removeSlash
-            ? { label: 'Remove the backslash', changes: [{ from: bad.at, to: bad.at + 1, insert: '' }] }
+            ? needlessEscapeFix(text)
             : { label: 'Escape the backslash', changes: [{ from: bad.at, to: bad.at + 1, insert: '\\\\' }] },
         });
       }
@@ -613,6 +717,40 @@ export function diagnoseJson(text) {
       });
     }
 
+    if (CURLY_DOUBLE.includes(ch)) {
+      return issue({
+        message: 'Curly quotes instead of straight ones',
+        hint: 'Text copied from a document or chat app often turns " into \u201C \u201D. JSON needs plain double quotes.',
+        from: i,
+        to: i + 1,
+        fix: { label: 'Use straight quotes', changes: everyCurlyQuoteFix(text) },
+      });
+    }
+    if (ch === '\u2018' || ch === '\u2019') {
+      const close = text.indexOf('\u2019', i + 1);
+      const newline = text.indexOf('\n', i + 1);
+      const pair = ch === '\u2018' && close > i && (newline < 0 || close < newline);
+      return issue({
+        message: 'Curly quotes instead of straight ones',
+        hint: 'JSON text and names need plain double quotes, like "name".',
+        from: i,
+        to: i + 1,
+        fix: pair
+          ? { label: 'Use double quotes', changes: [{ from: i, to: i + 1, insert: '"' }, { from: close, to: close + 1, insert: '"' }] }
+          : undefined,
+      });
+    }
+    if (ch === ';' && !top() && rootDone) {
+      let end = i + 1;
+      while (end < n && isSpace(text.charCodeAt(end))) end += 1;
+      return issue({
+        message: 'A ; after the end of the JSON',
+        hint: 'Copied from code? JSON doesn\'t end with a semicolon.',
+        from: i,
+        to: i + 1,
+        fix: end >= n ? { label: 'Remove the ;', changes: [{ from: i, to: i + 1, insert: '' }] } : undefined,
+      });
+    }
     return issue({
       message: `Unexpected character ${JSON.stringify(ch)}`,
       hint: expectingValue() ? 'Expected a value: text in "quotes", a number, true, false, null, { } or [ ].' : 'Remove it or check the line around it.',

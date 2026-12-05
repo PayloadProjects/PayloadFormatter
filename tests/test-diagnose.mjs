@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
-import { diagnose, applyFix, lineColumn, guessMode } from '../src/format/payload-diagnose.js';
+import { diagnose, applyFix, fixAll, lineColumn, guessMode } from '../src/format/payload-diagnose.js';
 
 const { DOMParser } = new JSDOM('').window;
 const xmlValid = (text) => new DOMParser().parseFromString(text, 'application/xml')
@@ -80,6 +80,9 @@ check('json', '{"a": "x\\qy"}',
   { message: '\\q isn\'t a valid escape in JSON', line: 1, col: 9, marked: '\\q', fix: 'Escape the backslash' });
 check('json', '{"a": "it\\\'s"}',
   { message: '\\\' isn\'t a valid escape in JSON', line: 1, col: 10, fix: 'Remove the backslash' });
+check('json', '{"q": "a\\=1&b\\=2"}', { message: '\\= isn\'t a valid escape in JSON', line: 1, col: 9, marked: '\\=', fix: 'Remove the backslashes' });
+assert.equal(fixAll('{"q": "a\\=1", "re": "\\d+\\.x"}', 'json').text, '{"q": "a=1", "re": "\\\\d+\\\\.x"}',
+  'needless backslashes go; regex ones are kept as literal backslashes');
 check('json', '{"a" 1}', { message: 'Missing colon after "a"', line: 1, col: 6, fix: 'Add the colon' });
 check('json', '{"a": }', { message: 'Missing value after "a"', line: 1, col: 7, fix: 'Use null' });
 check('json', '{"a": "never closed,\n "b": 2}',
@@ -88,7 +91,13 @@ check('json', '{"a": hello}', { message: 'Text values need double quotes', line:
 check('json', '{"a": [1, 2,, 3]}', { message: 'Two commas in a row', line: 1, col: 13, fix: 'Remove the comma' });
 check('json', '{"a": "tab\there"}', { message: 'A tab character inside text', line: 1, col: 11, fix: 'Replace it with \\t' });
 check('json', '{"a": [1,\n', { message: 'The text ends after a comma', line: 1, col: 9, fix: 'Remove the comma and close' });
-check('json', '{"a":1}{"b":2}', { message: 'Extra content after the end of the JSON', line: 1, col: 8, fix: null });
+check('json', '{"a":1}{"b":2}', { message: 'More than one JSON value, one after another', line: 1, col: 8, fix: 'Wrap them in a list' });
+check('json', '{"a":1},{"b":2}', { message: 'More than one JSON value, separated by commas', line: 1, col: 8, fix: 'Wrap them in a list' });
+check('json', '{"a":1} x', { message: 'Extra content after the end of the JSON', line: 1, col: 9, fix: null });
+check('json', '{\u201Cname\u201D: \u201CSam\u201D}', { message: 'Curly quotes instead of straight ones', line: 1, col: 2, fix: 'Use straight quotes' });
+check('json', '{\u2018a\u2019: 1}', { message: 'Curly quotes instead of straight ones', line: 1, col: 2, fix: 'Use double quotes' });
+check('json', '{"a":1};\n', { message: 'A ; after the end of the JSON', line: 1, col: 8, fix: 'Remove the ;' });
+check('json', '{"a": , "b": 1}', { message: 'Missing value after "a"', line: 1, col: 7, fix: 'Use null' });
 check('json', '{"a": @}', { message: 'Unexpected character "@"', line: 1, col: 7, fix: null });
 check('json', '[1 2]', { message: 'Missing comma after 1', line: 1, col: 2, fix: 'Add the comma' });
 
@@ -141,6 +150,18 @@ assert.equal(diagnose('', 'json'), null, 'empty input: nothing to report');
 assert.equal(diagnose('anything', null), null, 'unknown mode: nothing to report');
 assert.deepEqual(lineColumn('a\nbc\nd', 4), { line: 2, col: 3 });
 
+// Fix all: applies each safe fix in turn and stops at one that needs a person.
+{
+  const lines = fixAll('{"a":1}\n{"b":2}\n{"c":3}\n', 'json');
+  assert.equal(lines.count, 2);
+  assert.deepEqual(JSON.parse(lines.text), [{ a: 1 }, { b: 2 }, { c: 3 }], 'values one after another become a list');
+  const stuck = fixAll("{'a': 1, \"b\": @}", 'json');
+  assert.equal(stuck.count, 1);
+  assert.equal(stuck.issue?.message, 'Unexpected character "@"', 'stops at the problem that needs a person');
+  assert.equal(fixAll('{"a": "he said \u201Chi\u201D"}', 'json').count, 0, 'curly quotes inside text are left alone');
+  assert.equal(fixAll('<a><b>1</a>', 'xml').text, '<a><b>1</b></a>');
+}
+
 // --- Issue bar (issue-helper.js) with a stand-in editor -------------------------
 {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -158,6 +179,7 @@ assert.deepEqual(lineColumn('a\nbc\nd', 4), { line: 2, col: 3 });
     },
   };
   let fixed = 0;
+  let fixedCount = 0;
   let nextShown = null;
   let view = 'tree';
   const issues = createIssueHelper({
@@ -167,7 +189,7 @@ assert.deepEqual(lineColumn('a\nbc\nd', 4), { line: 2, col: 3 });
     isPreview: () => false,
     isTree: () => view === 'tree',
     showText: () => { view = 'text'; },
-    onFixed: () => { fixed += 1; },
+    onFixed: (count) => { fixed += 1; fixedCount = count; },
     onNext: (next) => { nextShown = next; },
   });
   const q = (sel) => dom.window.document.querySelector(sel);
@@ -207,9 +229,28 @@ assert.deepEqual(lineColumn('a\nbc\nd', 4), { line: 2, col: 3 });
   assert.equal(q('#issueBar').hidden, true, '× dismisses the bar');
   assert.deepEqual(calls.at(-1), ['show', null], 'and clears the underline');
 
-  text = '{"a": 1}{"b": 2}';
+  text = '{"a": @}';
   issues.check();
   assert.equal(q('#issueFixBtn').hidden, true, 'no fix button when the fix would be a guess');
+  assert.equal(q('#issueFixAllBtn').hidden, true, 'nor Fix all');
+
+  // Fix all: every safe fix in one edit, counted on the button.
+  text = "{'a': True, b: None, \"c\": [1,2,],}";
+  issues.check();
+  assert.equal(q('#issueFixAllBtn').hidden, false, 'Fix all shows when there is more than one fix');
+  assert.equal(q('#issueFixAllBtn').textContent, 'Fix all 6');
+  assert.match(q('#issueWhere').textContent, /6 fixable problems/);
+  assert.equal(q('#issueFixBtn').classList.contains('primary'), false, 'the single fix steps back');
+  q('#issueFixAllBtn').click();
+  assert.equal(text, '{"a": true, "b": null, "c": [1,2]}', 'Fix all leaves valid JSON');
+  assert.equal(fixedCount, 6, 'and reports how many problems it solved');
+  assert.equal(q('#issueBar').hidden, true);
+  fixed -= 1; // keep the later counts of format hand-overs as they were
+
+  text = '{"a": 1 "b": 2}';
+  issues.check();
+  assert.equal(q('#issueFixAllBtn').hidden, true, 'one problem: just the single fix');
+  assert.equal(q('#issueFixBtn').classList.contains('primary'), true);
 
   // Fixing it by hand: once an edit makes the payload valid, the bar hides
   // and formatting runs, just as after the fix button.

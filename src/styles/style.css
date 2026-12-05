@@ -362,6 +362,9 @@ html[data-compare="on"] #inspectorToggleBtn { display: none; }
    measured against the editor card's width (the Inspector takes part of the
    window). Tree actions go first because they have icons and tooltips. */
 .editor-frame { container: editor-frame / inline-size; }
+/* Typing focus: the whole card's border lights up, corners included. */
+.editor-frame { transition: border-color .15s, box-shadow .15s; }
+.editor-frame:has(.cm-editor.cm-focused) { border-color: color-mix(in srgb, var(--editor-focus) 70%, var(--panel-border)); box-shadow: var(--shadow), 0 0 0 3px var(--focus-ring); }
 .tree-actions button { display: inline-flex; align-items: center; gap: 6px; }
 .tree-actions button svg { display: block; flex: 0 0 auto; }
 @container editor-frame (max-width: 1200px) {

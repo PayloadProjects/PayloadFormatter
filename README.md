@@ -9,7 +9,7 @@ A fast JSON and XML formatter that runs entirely in your browser. Paste a payloa
 - Detects JSON or XML automatically
 - Never changes your data: big integers, number spelling (`1.50`, `1e3`) and string escapes stay exactly as pasted, and duplicate keys are kept with a warning
 - Best-effort formatting for escaped, nested and irregular input
-- When a payload is still broken, an issue bar says what is wrong and where, underlines the spot, and offers a one-click fix when the fix is unambiguous
+- When a payload is still broken, an issue bar says what is wrong and where, underlines the spot, and offers a one-click fix when the fix is unambiguous. **Fix all** applies every safe fix at once (Python-style dicts, curly quotes from documents, trailing commas and semicolons, several objects pasted one after another) and stops at anything that needs you
 
 **Text view**
 
@@ -63,6 +63,10 @@ A fast JSON and XML formatter that runs entirely in your browser. Paste a payloa
 - Inspector panel with payload stats, the current selection (Copy value, Copy as jq) and the window's history
 - Epoch converter for timestamps in seconds, milliseconds, microseconds and nanoseconds
 - Dark and light themes
+
+## Notepad++
+
+Format JSON or XML in Notepad++ with a keyboard shortcut, using the same formatter (and the same safe fixes) as the website. Download [payload-formatter-notepad-plus-plus.zip](https://payloadprojects.github.io/PayloadFormatter/payload-formatter-notepad-plus-plus.zip) and follow its `README.txt`: it needs Node.js and the free NppExec plugin, and takes about two minutes to set up. With text selected, only the selection is formatted. The sources live in `integrations/notepad-plus-plus/`; `npm run build` bundles them into the zip.
 
 ## Keyboard shortcuts
 
