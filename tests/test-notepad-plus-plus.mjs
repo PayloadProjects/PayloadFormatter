@@ -45,7 +45,16 @@ const cli = fileURLToPath(new URL('../integrations/notepad-plus-plus/payload-for
     const output = join(dir, 'out file.txt');
     writeFileSync(input, '{"a":1}');
     const stdout = execFileSync(process.execPath, [cli, input, output], { encoding: 'utf8' });
-    assert.match(stdout, /JSON formatted/);
+    assert.equal(stdout.split('\n')[0], 'Payload Formatter: JSON formatted.', 'the first line names the type, for the script');
+    writeFileSync(input, '<a><b>1</b></a>');
+    const xmlOut = execFileSync(process.execPath, [cli, input, output], { encoding: 'utf8' });
+    assert.equal(xmlOut.split('\n')[0], 'Payload Formatter: XML formatted.');
+    writeFileSync(input, "{'a': 1,}");
+    const noted = execFileSync(process.execPath, [cli, input, output], { encoding: 'utf8' }).split('\n');
+    assert.equal(noted[0], 'Payload Formatter: JSON formatted.', 'notes never change the first line');
+    assert.match(noted[1], /Fixed \d+ problems? automatically/, 'notes follow on their own line');
+    writeFileSync(input, '{"a":1}');
+    execFileSync(process.execPath, [cli, input, output]);
     const written = readFileSync(output, 'utf8');
     assert.equal(written, '﻿{\n  "a": 1\n}', 'output is UTF-8 with a BOM so NppExec reads it back exactly');
 
@@ -76,7 +85,17 @@ const cli = fileURLToPath(new URL('../integrations/notepad-plus-plus/payload-for
   const runs = script.match(/^cmd \/c del \/q "\$\(pf_out\)" 2>nul & node "\$\(pf_dir\)\\payload-format\.mjs" "\$\(pf_in\)" "\$\(pf_out\)"$/gm) || [];
   assert.equal(runs.length, 2, 'a stale result is deleted before each run, so a failed start never loads it');
   assert.equal((script.match(/^if \$\(EXITCODE\) != 0 goto failed$/gm) || []).length, 2, 'a failure never replaces the text');
-  for (const label of ['selection', 'failed', 'done']) assert.match(script, new RegExp(`^:${label}$`, 'm'));
+  // A whole tab becomes JSON or XML so Notepad++ shows its fold tree;
+  // NPPM_SETCURRENTLANGTYPE = 2030, L_JSON = 57, L_XML = 9.
+  assert.match(script, /^npe_console local -- v\+$/m, '$(OUTPUT1) holds the first line Node prints');
+  assert.match(script, /^set local is_xml ~ strfind "\$\(OUTPUT1\)" "XML formatted"$/m);
+  assert.match(script, /^set local is_json ~ strfind "\$\(OUTPUT1\)" "JSON formatted"$/m);
+  assert.match(script, /^npp_sendmsg 2030 0 57$/m, 'JSON language');
+  assert.match(script, /^npp_sendmsg 2030 0 9$/m, 'XML language');
+  const selectionPart = script.slice(script.indexOf(':selection'));
+  assert.doesNotMatch(selectionPart.slice(0, selectionPart.indexOf(':failed')), /npp_sendmsg 2030/,
+    'formatting a selection keeps the tab\'s language');
+  for (const label of ['selection', 'failed', 'done', 'lang_xml']) assert.match(script, new RegExp(`^:${label}$`, 'm'));
 
   const readme = readFileSync(new URL('../integrations/notepad-plus-plus/README.txt', import.meta.url), 'utf8');
   assert.match(readme, /plugins\\config\\PayloadFormatter\\payload-format\.mjs/, 'the guide names the same folder');
