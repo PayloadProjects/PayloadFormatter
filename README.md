@@ -15,7 +15,7 @@ A fast JSON and XML formatter that runs entirely in your browser. Paste a payloa
 
 - Stays fast and editable on multi-megabyte payloads, because the editor (CodeMirror 6) only draws the visible lines
 - Line numbers, syntax colors, undo and redo, and the cursor position in the footer (`Ln 9, Col 22 (7 selected)`)
-- Search box with match count, next/previous and a Match case toggle. Outer spaces are ignored, `say "hi"` also finds the escaped `say \"hi\"`, and a quoted query like `"SU"` finds the quoted text exactly when it is there
+- Search box with match count, next/previous and a Match case toggle. Outer spaces are ignored, `say "hi"` also finds the escaped `say \"hi\"`, and quotes are matched literally, like any other character
 - Word wrap, with wrapped lines aligned under their own indentation
 - Clickable minimap beside the editor
 
