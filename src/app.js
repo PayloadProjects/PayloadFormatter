@@ -126,9 +126,21 @@ const treeController = createTreeController({
       activeWindow.view = view;
       persistWindowList();
     }
+    carrySearchInto(view);
     syncSelection();
   },
 });
+
+// Text and Tree are one search to the user: switching views carries the
+// query (and Match case) from the box being left into the one being shown.
+// The tree runs it when it rebuilds right after this.
+function carrySearchInto(view) {
+  const from = view === 'tree' ? textSearch.get() : treeController.getSearch();
+  const to = view === 'tree' ? treeController.getSearch() : textSearch.get();
+  if (from.query === to.query && from.caseSensitive === to.caseSensitive) return;
+  if (view === 'tree') treeController.setSearch(from);
+  else textSearch.set(from);
+}
 
 // The strip's text search box. It follows edits and payload swaps on its
 // own (the editor reports every document change).
